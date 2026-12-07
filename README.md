@@ -4,9 +4,8 @@ A [Meteor Client](https://meteorclient.com) addon that flies you somewhere with 
 walks you somewhere: give it coordinates, it plans a 3D route through the chunks it can see and steers
 [VolytraFly](https://github.com/Volizray/VolytraFly-Addon) along it, through Nether caves as well as open sky.
 
-**This is the Minecraft 26.2 branch.** The flight logic is the same code as the 1.21.11 version on the
-[main branch](https://github.com/NoSleepSmoke/volytra-goto), carried over to Minecraft 26.2, Meteor Client for 26.2 and
-VolytraFly 0.1.2. All of the testing so far was done on 1.21.11.
+**This is the Minecraft 26.3 branch.** It ports the 1.21.11 flight logic from the
+[main branch](https://github.com/NoSleepSmoke/volytra-goto) to Minecraft 26.3, Meteor Client for 26.3, and VolytraFly 0.1.3.
 
 It was built and tested on 6b6t, and its timing is tuned to what that server accepts. It is a hacked-client module:
 only use it on servers whose rules allow that.
@@ -23,9 +22,9 @@ only use it on servers whose rules allow that.
 
 ## Requirements
 
-- Minecraft 26.2 with Fabric Loader (Java 25)
-- Meteor Client (for 26.2)
-- VolytraFly 0.1.2 (the 26.2 jar)
+- Minecraft 26.3 with Fabric Loader 0.19.5 or newer (Java 25)
+- Meteor Client (the 26.3 build)
+- [VolytraFly 0.1.3](https://github.com/Volizray/VolytraFly-Addon/releases/tag/0.1.3) (the 26.3 jar; the input mixin targets this release)
 
 ## Install
 
@@ -58,8 +57,8 @@ settings.
 - **Portal stop is off by default.** Turn on `portal-stop` to have it land beside the first Nether portal on the way
   and log out there.
 - **Minimised window.** Minecraft drops to 10 frames a second when minimised, which makes the server pull you back
-  constantly. While a flight is running the addon tells the game the window is not minimised so it keeps its normal
-  pace; the real state is put back when the flight stops.
+  constantly. While a flight is running, the addon bypasses that cap in the game's frame limiter without changing
+  the actual window state.
 - Carry food, a few golden apples and a spare elytra. Meteor's Auto Eat, Auto Gap, Auto Totem and NoFall work well with
   it.
 

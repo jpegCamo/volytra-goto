@@ -24,6 +24,9 @@ public interface Brain {
     /** Should VolytraFly treat this key as physically held? */
     boolean holdingKey(KeyMapping key);
 
+    /** Should the frame limiter ignore minimisation for this flight? */
+    boolean keepMinimizedFrameRate();
+
     String infoString();
 
     String statusLine();

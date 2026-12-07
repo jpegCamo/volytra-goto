@@ -23,10 +23,10 @@
     }
   },
   "depends": {
-    "fabricloader": ">=0.15.0",
+    "fabricloader": ">=${loader_version}",
     "minecraft": "${mc_version}",
     "java": ">=25",
     "meteor-client": "*",
-    "volytrafly": "*"
+    "volytrafly": "${volytrafly_version}"
   }
 }

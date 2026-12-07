@@ -23,6 +23,7 @@ import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -157,69 +158,12 @@ public class BrainImpl implements Brain {
     private int dtIdx, catchups, pairedWarnAge = -100000;
     private boolean pairedTicks;
     private final Vec3[] posRing = new Vec3[30];
-    private java.lang.reflect.Field minimizedField;
-    private boolean minimizedLookupFailed;
-    private int minimizedLogAge = -100000;
-
-    /**
-     * A minimised Minecraft window throttles the whole game to 10 frames a second, and at 10 FPS two ticks run per frame:
-     * our movement packets leave in pairs and the server pulls us back about 11 times a minute (38 of 40 pull-backs in
-     * one bad stretch were at exactly 10 FPS). While a flight is running, tell the game's frame limiter the window is
-     * not minimised: nothing is drawn for a minimised window anyway, the loop just keeps its normal pace. The real
-     * state is put back when the flight stops (and by the game itself whenever the window is restored or minimised).
-     */
-    private void keepFrameRate() {
-        try {
-            com.mojang.blaze3d.platform.Window w = mc.getWindow();
-            if (!w.isIconified() || minimizedLookupFailed) return;
-            if (minimizedField == null) {
-                for (String n : new String[] {"minimized"}) {
-                    try {
-                        java.lang.reflect.Field f = com.mojang.blaze3d.platform.Window.class.getDeclaredField(n);
-                        if (f.getType() != boolean.class) continue;
-                        f.setAccessible(true);
-                        minimizedField = f;
-                        break;
-                    }
-                    catch (NoSuchFieldException ignored) {
-                    }
-                }
-                if (minimizedField == null) {
-                    minimizedLookupFailed = true;
-                    LOG.warn("[VG] can't find the window's minimised flag - the game will run at 10 FPS while minimised");
-                    return;
-                }
-            }
-            if (!minimizedField.getBoolean(w)) return;
-            minimizedField.setBoolean(w, false);
-            if (w.isIconified()) { // not the flag isMinimized() reads after all: put it back and leave it alone
-                minimizedField.setBoolean(w, true);
-                minimizedLookupFailed = true;
-                return;
-            }
-            if (mc.player.tickCount - minimizedLogAge > 6000) {
-                minimizedLogAge = mc.player.tickCount;
-                LOG.info("[VG] window minimised: keeping the game at its normal tick pace for the flight (no 10 FPS throttle)");
-            }
-        }
-        catch (Throwable t) {
-            minimizedLookupFailed = true;
-            LOG.warn("[VG] couldn't lift the minimised-window throttle", t);
-        }
-    }
-
-    /** Give the frame limiter the window's real state back. */
-    private void restoreFrameRate() {
-        try {
-            if (minimizedField == null) return;
-            com.mojang.blaze3d.platform.Window w = mc.getWindow();
-            boolean real = org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w.handle(), org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) == org.lwjgl.glfw.GLFW.GLFW_TRUE;
-            minimizedField.setBoolean(w, real);
-        }
-        catch (Throwable ignored) {
-        }
-    }
     private int posIdx;
+
+    @Override
+    public boolean keepMinimizedFrameRate() {
+        return mc.player != null && mc.level != null && Tuning.b("fps.keep.minimized", true);
+    }
 
     /**
      * Burn damage shows up several ticks after its cause, by which time we're 5-10 blocks on: look back along the last
@@ -575,7 +519,6 @@ public class BrainImpl implements Brain {
 
     @Override
     public void deactivate() {
-        restoreFrameRate();
         restoreAntiHunger();
         releaseSwimKeys();
         if (stowedElytraSlot >= 0 && mc.player != null && !mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)
@@ -729,7 +672,6 @@ public class BrainImpl implements Brain {
         if (mc.player == null || mc.level == null) return;
         camYaw = mc.player.getYRot();
         camPitch = mc.player.getXRot();
-        if (Tuning.b("fps.keep.minimized", true)) keepFrameRate();
         // how evenly are OUR ticks spaced? After a hitch the game runs the missed ticks back to back, and their movement
         // packets reach the server in one bunch - to the server that's several ticks' worth of movement in one
         long nowNano = System.nanoTime();
@@ -2852,17 +2794,23 @@ public class BrainImpl implements Brain {
             lookDo(target, () -> {
                 mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(
                     net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target, net.minecraft.core.Direction.UP));
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                swingMiningHand();
             });
         }
         else if (!instant && mc.player.tickCount - pmStart == need) {
             lookDo(target, () -> {
                 mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(
                     net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, target, net.minecraft.core.Direction.UP));
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                swingMiningHand();
             });
             pendingBreak.put(target.asLong(), mc.player.tickCount);
         }
+    }
+
+    private void swingMiningHand() {
+        // Like vanilla block breaking in 26.3: the swing is local and the punch packet notifies the server.
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
+        mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
     }
 
     /**

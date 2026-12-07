@@ -405,6 +405,11 @@ public class VolytraGoto extends Module {
         }
     }
 
+    public static boolean keepMinimizedFrameRate() {
+        VolytraGoto g = INSTANCE;
+        return g != null && g.isActive() && g.brain != null && g.brain.keepMinimizedFrameRate();
+    }
+
     /** Start (or redirect) a goto. y == null: land at x z. */
     public void go(int x, Integer y, int z) {
         safe("go", () -> brain().go(x, y, z));
